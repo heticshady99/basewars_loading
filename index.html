@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en"><head><meta charset="utf-8"><title>Basewars Revival</title>
+<html lang="en"><head><meta charset="utf-8"><title>Basewars Revival</title><!-- page version 3 -->
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <style>
   html,body{margin:0;height:100%;background:#0b0b0e;color:#e8e8ee;font-family:Tahoma,Verdana,sans-serif;overflow:hidden}
@@ -98,4 +98,7 @@ function SetFilesTotal(n){total=n}
 function SetFilesNeeded(n){needed=n;if(total>0)bar((total-needed)/total*100)}
 function DownloadingFile(f){status('Downloading '+f.split('/').pop())}
 function SetStatusChanged(s){status(s);if(/Workshop|Sending|Client info/.test(s))bar(95)}
+
+/* preview in a normal browser: open the page with ?steamid=YOUR_STEAMID64 on the end */
+(function(){var q=new URLSearchParams(location.search).get('steamid');if(q)GameDetails('Basewars Revival','','preview',64,q,'')})();
 </script></body></html>
