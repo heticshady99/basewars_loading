@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en"><head><meta charset="utf-8"><title>Basewars Revival</title><!-- page version 3 -->
+<html lang="en"><head><meta charset="utf-8"><title>Basewars Revival</title><!-- page version 4 -->
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <style>
   html,body{margin:0;height:100%;background:#0b0b0e;color:#e8e8ee;font-family:Tahoma,Verdana,sans-serif;overflow:hidden}
@@ -43,6 +43,7 @@
 </div>
 <div class="tip" id="tip"></div>
 <script>
+/* NOTE: Garry's Mod's loading screen browser is old, so this script is plain old JavaScript (no BigInt, fetch, arrow functions...) */
 var tips=[
  "Hold C to open your inventory. Drag items out of it to drop them.",
  "Mine rocks with a pickaxe. Hit the pulsing yellow crystal for double damage and a combo.",
@@ -52,39 +53,62 @@ var tips=[
  "During a raid, hold a blowtorch on an enemy prop for 3 seconds to cut it down.",
  "Read the rules: titsrp.com/rules"
 ];
-var t=0;function nextTip(){document.getElementById('tip').textContent=tips[t++%tips.length]}
+var t=0;
+function nextTip(){document.getElementById('tip').textContent=tips[t++%tips.length]}
 nextTip();setInterval(nextTip,6000);
 
 var total=0,needed=0;
 function bar(p){document.getElementById('fill').style.width=Math.max(0,Math.min(100,p))+'%'}
 function status(s){document.getElementById('status').textContent=s}
 
-
 /* ---- player info ---- */
-/* Money, level, name and picture can only come from a stats service (see STATS_URL). Without it the page shows what the game gives
-   a loading screen for free: the player's SteamID. */
-var STATS_URL = 'https://basewars-stats.brendanwilson121405.workers.dev/stats?steamid='; /* e.g. 'https://your-worker.workers.dev/stats?steamid=' - must return JSON {name, avatar, money, level} */
+var STATS_URL = 'https://basewars-stats.brendanwilson121405.workers.dev/stats?steamid=';
 
-function toSteam2(id64){
-  try{
-    var n=BigInt(id64)-BigInt('76561197960265728');
-    return 'STEAM_0:'+(n%BigInt(2))+':'+(n/BigInt(2));
-  }catch(e){return ''}
+/* SteamID64 -> account number, using string maths (the numbers are too big for old browsers) */
+function accountId(id64){
+  var base='76561197960265728', a=String(id64), i, out=[], borrow=0;
+  while(base.length<a.length) base='0'+base;
+  while(a.length<base.length) a='0'+a;
+  for(i=a.length-1;i>=0;i--){
+    var d=parseInt(a.charAt(i),10)-parseInt(base.charAt(i),10)-borrow;
+    if(d<0){d+=10;borrow=1}else{borrow=0}
+    out.unshift(d);
+  }
+  return parseInt(out.join(''),10);
 }
-function money(n){return '$'+Number(n).toLocaleString('en-US')}
+function toSteam2(id64){
+  var n=accountId(id64);
+  if(isNaN(n)) return '';
+  return 'STEAM_0:'+(n%2)+':'+Math.floor(n/2);
+}
+function commas(n){return String(Math.floor(Number(n))).replace(/\B(?=(\d{3})+(?!\d))/g,',')}
+function show(id,display){document.getElementById(id).style.display=display||'block'}
+
+/* the stats service answers with a script that calls this (works in any browser, no cross-site restrictions) */
+function bwStats(d){
+  if(!d) return;
+  if(d.name) document.getElementById('pname').textContent=d.name;
+  if(d.avatar){
+    var p=document.getElementById('pic');
+    p.innerHTML='';
+    var img=document.createElement('img');
+    img.src=d.avatar;
+    p.appendChild(img);
+  }
+  if(d.money!==null && d.money!==undefined){var m=document.getElementById('pmoney');m.textContent='$'+commas(d.money);show('pmoney')}
+  if(d.level!==null && d.level!==undefined){var l=document.getElementById('plevel');l.textContent='Level '+d.level;show('plevel')}
+}
+
 function showPlayer(id64){
-  if(!id64||id64==='0')return;
-  var urlId=new URLSearchParams(location.search).get('steamid');
-  document.getElementById('card').style.display='flex';
+  if(!id64||id64==='0') return;
+  show('card','flex');
   document.getElementById('psteam').textContent=toSteam2(id64);
   document.getElementById('psteam64').textContent=id64;
+
   if(STATS_URL){
-    fetch(STATS_URL+encodeURIComponent(id64)).then(function(r){return r.json()}).then(function(d){
-      if(d.name)document.getElementById('pname').textContent=d.name;
-      if(d.avatar){var p=document.getElementById('pic');p.textContent='';var i=document.createElement('img');i.src=d.avatar;p.appendChild(i)}
-      if(d.money!=null){var m=document.getElementById('pmoney');m.style.display='block';m.textContent=money(d.money)}
-      if(d.level!=null){var l=document.getElementById('plevel');l.style.display='block';l.textContent='Level '+d.level}
-    }).catch(function(){});
+    var s=document.createElement('script');
+    s.src=STATS_URL+encodeURIComponent(id64)+'&callback=bwStats&t='+(new Date().getTime());
+    document.getElementsByTagName('head')[0].appendChild(s);
   }
 }
 
@@ -96,9 +120,12 @@ function GameDetails(servername,serverurl,mapname,maxplayers,steamid,gamemode){
 }
 function SetFilesTotal(n){total=n}
 function SetFilesNeeded(n){needed=n;if(total>0)bar((total-needed)/total*100)}
-function DownloadingFile(f){status('Downloading '+f.split('/').pop())}
+function DownloadingFile(f){status('Downloading '+String(f).split('/').pop())}
 function SetStatusChanged(s){status(s);if(/Workshop|Sending|Client info/.test(s))bar(95)}
 
 /* preview in a normal browser: open the page with ?steamid=YOUR_STEAMID64 on the end */
-(function(){var q=new URLSearchParams(location.search).get('steamid');if(q)GameDetails('Basewars Revival','','preview',64,q,'')})();
+(function(){
+  var m=/[?&]steamid=(\d+)/.exec(location.search);
+  if(m) GameDetails('Basewars Revival','','preview',64,m[1],'');
+})();
 </script></body></html>
